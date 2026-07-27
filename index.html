@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TECA Vast | Algorithmic Trading & Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen">
+
+  <!-- TECA Vast Authentication Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4">
+    <div class="bg-slate-900 border border-slate-700 p-8 rounded-2xl w-full max-w-md shadow-2xl">
+      <div class="text-center mb-6">
+        <div class="bg-indigo-600 w-12 h-12 rounded-xl text-white flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid fa-bolt text-2xl"></i>
+        </div>
+        <h2 class="text-2xl font-black text-white">TECA <span class="text-indigo-500">VAST</span></h2>
+        <p class="text-sm text-slate-400 mt-1">Sign in to sync your algorithmic portfolio</p>
+      </div>
+
+      <form id="auth-form" class="space-y-4">
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Email Address</label>
+          <input type="email" id="auth-email" required class="w-full bg-slate-800 border border-slate-700 text-sm rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Password</label>
+          <input type="password" id="auth-password" required class="w-full bg-slate-800 border border-slate-700 text-sm rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-indigo-600/30">
+          Access Dashboard
+        </button>
+      </form>
+      <p class="text-xs text-center text-slate-400 mt-4">New to TECA Vast? <a href="#" id="toggle-signup" class="text-indigo-400 hover:text-indigo-300">Create an account</a></p>
+    </div>
+  </div>
+
+  <!-- Header / Navigation -->
+  <nav class="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
+    <div class="flex items-center space-x-3">
+      <div class="bg-indigo-600 p-2 rounded-xl text-white">
+        <i class="fa-solid fa-bolt text-xl"></i>
+      </div>
+      <div>
+        <span class="text-xl font-black tracking-wider text-white">TECA <span class="text-indigo-500">VAST</span></span>
+        <p class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">Quantitative FinTech</p>
+      </div>
+    </div>
+    
+    <div class="flex items-center space-x-4">
+      <span class="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-3 py-1 rounded-full text-xs font-semibold hidden sm:inline-flex items-center">
+        <i class="fa-solid fa-flask mr-1.5"></i> Paper Trading Mode
+      </span>
+      <button id="logout-btn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm px-4 py-2 rounded-xl font-medium transition hidden">
+        <i class="fa-solid fa-right-from-bracket mr-1"></i> Sign Out
+      </button>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-6 py-8">
+    <!-- Live Performance Metrics -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+      <div class="bg-slate-800/60 border border-slate-700/50 p-5 rounded-2xl">
+        <p class="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Simulated Portfolio</p>
+        <h3 class="text-2xl font-bold text-white" id="user-balance">$10,000.00</h3>
+        <p class="text-xs text-slate-400 mt-2" id="balance-change">Starting Balance</p>
+      </div>
+
+      <div class="bg-slate-800/60 border border-slate-700/50 p-5 rounded-2xl">
+        <p class="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Live BTC Market Price</p>
+        <h3 class="text-2xl font-bold text-white" id="btc-price">Connecting...</h3>
+        <p class="text-xs text-slate-400 mt-2"><i class="fa-solid fa-network-wire mr-1"></i>Binance Realtime Feed</p>
+      </div>
+
+      <div class="bg-slate-800/60 border border-slate-700/50 p-5 rounded-2xl">
+        <p class="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Selected Bot Engine</p>
+        <h3 class="text-xl font-bold text-indigo-400 truncate" id="active-bot-name">TECA Alpha Grid</h3>
+        <span class="inline-flex items-center text-xs text-emerald-400 mt-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse mr-1.5"></span> Engine Active
+        </span>
+      </div>
+
+      <div class="bg-slate-800/60 border border-slate-700/50 p-5 rounded-2xl">
+        <p class="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">Total Executions</p>
+        <h3 class="text-2xl font-bold text-white" id="trade-count">0</h3>
+        <p class="text-xs text-slate-400 mt-2">Paper Trades Logged</p>
+      </div>
+    </div>
+
+    <!-- Chart & Bot Config Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+      <div class="lg:col-span-2 bg-slate-800/60 border border-slate-700/50 p-6 rounded-2xl flex flex-col justify-between">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-chart-line text-indigo-400"></i> TECA Vast Analytics Engine
+          </h2>
+        </div>
+        <div class="relative w-full h-80">
+          <canvas id="performanceChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/60 border border-slate-700/50 p-6 rounded-2xl flex flex-col justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-indigo-400"></i> Bot Hub
+          </h2>
+          <div class="space-y-4">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Select Strategy Bot</label>
+              <select id="bot-selector" class="w-full bg-slate-900 border border-slate-700 text-sm rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-indigo-500">
+                <option value="TECA Alpha Grid">TECA Alpha Grid</option>
+                <option value="TECA Momentum V2">TECA Momentum V2</option>
+                <option value="TECA Scalper Pro">TECA Scalper Pro</option>
+              </select>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-700/80 space-y-3">
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">Trade Size ($ Virtual)</label>
+                <input type="number" id="sim-trade-amount" value="500" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-3 py-2 text-white">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-6">
+          <button id="run-sim-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition flex items-center justify-center gap-2 text-sm shadow-lg shadow-indigo-600/30">
+            <i class="fa-solid fa-play"></i> Execute Simulated Signal
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Execution Activity Log -->
+    <div class="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-6">
+      <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+        <i class="fa-solid fa-list-check text-indigo-400"></i> TECA Vast Simulation Logs
+      </h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-300">
+          <thead class="bg-slate-900/50 text-xs uppercase text-slate-400 border-b border-slate-700">
+            <tr>
+              <th class="px-4 py-3">Time</th>
+              <th class="px-4 py-3">Bot Name</th>
+              <th class="px-4 py-3">Action</th>
+              <th class="px-4 py-3">Execution Price</th>
+              <th class="px-4 py-3">P&L ($)</th>
+            </tr>
+          </thead>
+          <tbody id="trade-log-body">
+            <tr id="empty-log-msg">
+              <td colspan="5" class="px-4 py-6 text-center text-slate-500">No trading activity recorded. Loading past trades...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // --- 1. Supabase Initialization ---
+    const SUPABASE_URL = 'https://esdtqmsyaqogufhvaetc.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_YfJOcyCpHLDiSIa0evjG2Q_4bDoxuAx';
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // DOM Elements
+    const authModal = document.getElementById('auth-modal');
+    const authForm = document.getElementById('auth-form');
+    const toggleSignupBtn = document.getElementById('toggle-signup');
+    const logoutBtn = document.getElementById('logout-btn');
+    const tradeLogBody = document.getElementById('trade-log-body');
+    let isSignUp = false;
+
+    // Platform State
+    let initialBalance = 10000;
+    let balance = 10000;
+    let tradeCount = 0;
+    let currentUser = null;
+
+    // --- 2. Chart.js Setup ---
+    const ctx = document.getElementById('performanceChart').getContext('2d');
+    let performanceChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['Start'],
+        datasets: [{
+          label: 'TECA Vast Portfolio ($)',
+          data: [10000],
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99, 102, 241, 0.1)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+          y: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } }
+        }
+      }
+    });
+
+    // --- 3. Auth & Database Fetching Logic ---
+    async function checkUser() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        currentUser = user;
+        authModal.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        await loadTradeHistory();
+      } else {
+        authModal.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+      }
+    }
+
+    async function loadTradeHistory() {
+      const { data: trades, error } = await supabase
+        .from('simulated_trades')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error("Error fetching trades:", error);
+        return;
+      }
+
+      if (trades && trades.length > 0) {
+        document.getElementById('empty-log-msg')?.remove();
+        tradeCount = trades.length;
+        
+        trades.forEach((trade, index) => {
+          balance += parseFloat(trade.profit_loss);
+          
+          // Add to chart (keep last 15 points)
+          performanceChart.data.labels.push(`T-${index + 1}`);
+          performanceChart.data.datasets[0].data.push(balance);
+          
+          // Prepend to table
+          appendTradeToTable(trade);
+        });
+
+        if (performanceChart.data.labels.length > 15) {
+          performanceChart.data.labels = performanceChart.data.labels.slice(-15);
+          performanceChart.data.datasets[0].data = performanceChart.data.datasets[0].data.slice(-15);
+        }
+        performanceChart.update();
+        updateDashboardUI();
+      } else {
+        document.getElementById('empty-log-msg').innerHTML = `<td colspan="5" class="px-4 py-6 text-center text-slate-500">No trading activity recorded yet. Run a simulated signal to test the engine.</td>`;
+      }
+    }
+
+    function appendTradeToTable(trade) {
+      const isProfit = trade.profit_loss >= 0;
+      const timeStr = new Date(trade.created_at || Date.now()).toLocaleTimeString();
+      const row = document.createElement('tr');
+      row.className = 'border-b border-slate-800 text-xs';
+      row.innerHTML = `
+        <td class="px-4 py-3 font-mono text-slate-400">${timeStr}</td>
+        <td class="px-4 py-3 text-white font-medium">${trade.bot_name}</td>
+        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded ${isProfit ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}">${trade.action}</span></td>
+        <td class="px-4 py-3 font-mono">$${parseFloat(trade.execution_price).toLocaleString()}</td>
+        <td class="px-4 py-3 font-bold ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">${isProfit ? '+' : ''}$${parseFloat(trade.profit_loss).toFixed(2)}</td>
+      `;
+      tradeLogBody.prepend(row);
+    }
+
+    function updateDashboardUI() {
+      document.getElementById('trade-count').textContent = tradeCount;
+      document.getElementById('user-balance').textContent = `$${balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      
+      const totalDiff = balance - initialBalance;
+      const totalPercent = ((totalDiff / initialBalance) * 100).toFixed(2);
+      const isOverallProfit = totalDiff >= 0;
+      const changeEl = document.getElementById('balance-change');
+      
+      changeEl.className = `text-xs mt-2 ${isOverallProfit ? 'text-emerald-400' : 'text-rose-400'}`;
+      changeEl.innerHTML = `<i class="fa-solid fa-arrow-${isOverallProfit ? 'up' : 'down'} mr-1"></i>${isOverallProfit ? '+' : ''}$${totalDiff.toFixed(2)} (${totalPercent}%)`;
+    }
+
+    // Auth Listeners
+    toggleSignupBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      isSignUp = !isSignUp;
+      e.target.textContent = isSignUp ? "Sign In instead" : "Create an account";
+      authForm.querySelector('button').textContent = isSignUp ? "Create Account" : "Access Dashboard";
+    });
+
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value;
+      const password = document.getElementById('auth-password').value;
+
+      if (isSignUp) {
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) alert(error.message);
+        else alert('Account created! You can now log in.');
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) alert(error.message);
+        else {
+          authForm.reset();
+          checkUser(); // Will close modal and fetch data
+        }
+      }
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      window.location.reload(); // Reload to clear state
+    });
+
+    checkUser();
+
+    // --- 4. Live Binance WebSocket Feed ---
+    let currentBtcPrice = 0;
+    const btcPriceEl = document.getElementById('btc-price');
+    const ws = new WebSocket('wss://stream.binance.com:9443/ws/btcusdt@ticker');
+    
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      currentBtcPrice = parseFloat(data.c);
+      btcPriceEl.textContent = `$${currentBtcPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+    };
+
+    // --- 5. Simulation Engine & DB Insert ---
+    const botSelector = document.getElementById('bot-selector');
+    botSelector.addEventListener('change', (e) => document.getElementById('active-bot-name').textContent = e.target.value);
+
+    document.getElementById('run-sim-btn').addEventListener('click', async () => {
+      if (!currentUser) {
+        alert("Please sign in to execute simulated trades.");
+        authModal.classList.remove('hidden');
+        return;
+      }
+
+      if (currentBtcPrice === 0) {
+        alert("Waiting for live market data to connect...");
+        return;
+      }
+
+      document.getElementById('empty-log-msg')?.remove();
+
+      const tradeAmount = parseFloat(document.getElementById('sim-trade-amount').value) || 500;
+      const selectedBot = botSelector.value;
+      
+      const outcomePercent = (Math.random() * 0.06) - 0.025; 
+      const profitLoss = tradeAmount * outcomePercent;
+      const actionType = profitLoss >= 0 ? 'LONG (BUY)' : 'SHORT (SELL)';
+
+      // Save to Supabase
+      const newTrade = { 
+        user_id: currentUser.id, 
+        bot_name: selectedBot, 
+        action: actionType,
+        execution_price: currentBtcPrice,
+        profit_loss: profitLoss
+      };
+
+      const { error } = await supabase.from('simulated_trades').insert([newTrade]);
+
+      if (error) {
+        console.error("Database Insert Error:", error.message);
+        alert("Failed to sync trade with server.");
+        return;
+      }
+
+      // Update Local State
+      balance += profitLoss;
+      tradeCount++;
+      
+      performanceChart.data.labels.push(`T-${tradeCount}`);
+      performanceChart.data.datasets[0].data.push(balance);
+      if (performanceChart.data.labels.length > 15) {
+        performanceChart.data.labels.shift();
+        performanceChart.data.datasets[0].data.shift();
+      }
+      performanceChart.update();
+      
+      updateDashboardUI();
+      appendTradeToTable(newTrade);
+    });
+  </script>
+</body>
+</html>
